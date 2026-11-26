@@ -1,0 +1,112 @@
+document: 首页
+
+cases:
+  - id: get_home_feed
+    name: 首页列表
+    enabled: true
+    requires_auth: true
+    request:
+      method: GET
+      path: /vidate/v1/feeds/hot
+      headers_ref: ios_auth
+      params:
+        limit: 20
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.users.0.uuid
+          operator: non_empty
+    retry:
+      max_attempts: 4
+      interval_seconds: 2
+    extract:
+      feed_user_uuid:
+        - data.users.0.uuid
+      feed_user_uuids:
+        - data.users.*.uuid
+      target_user_uuid:
+        - data.users.1.uuid
+
+  - id: initiate_sayhi
+    name: 发送sayhi
+    enabled: true
+    requires_auth: true
+    depends_on:
+      - get_home_feed
+    request:
+      method: POST
+      path: /vidate/v1/sayhi/initiate
+      headers_ref: ios_auth
+      headers:
+        content-type: application/json
+      json:
+        to_uuid: ${feed_user_uuid}
+    expect:
+      status_code: 200
+      business_code: 1003
+    candidates:
+      source: feed_user_uuids
+      bind: feed_user_uuid
+      skip_when:
+        status_code: 403
+        error_code: 5201
+      exhausted_message: 所有首页候选用户都已发送 sayhi
+
+  - id: get_feed_batch_info
+    name: 首页分页
+    enabled: true
+    requires_auth: true
+    depends_on:
+      - get_home_feed
+    request:
+      method: POST
+      path: /vidate/v1/users/batch_info
+      headers_ref: ios_auth
+      params:
+        type: feed
+      headers:
+        content-type: application/json
+      json:
+        uuids: ${feed_user_uuids}
+    expect:
+      status_code: 200
+      business_code: 1003
+
+  - id: get_feed_user_details
+    name: 用户个人页详情
+    enabled: true
+    requires_auth: true
+    depends_on:
+      - get_home_feed
+    request:
+      method: GET
+      path: /vidate/v1/users/details
+      headers_ref: ios_auth
+      params:
+        uuid: ${target_user_uuid}
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.uuid
+          operator: equals_str
+          value: ${target_user_uuid}
+
+  - id: get_feed_batch_active
+    name: 批量获取用户活跃度
+    enabled: true
+    requires_auth: true
+    depends_on:
+      - get_home_feed
+    request:
+      method: POST
+      path: /vidate/v1/users/batch_active
+      headers_ref: ios_auth
+      headers:
+        content-type: application/json
+      json:
+        uuids: ${feed_user_uuids}
+    expect:
+      status_code: 200
+      business_code: 1003

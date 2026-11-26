@@ -1,0 +1,179 @@
+document: 用户信息
+
+cases:
+  - id: get_account_details
+    name: 用户详情
+    enabled: true
+    requires_auth: true
+    request:
+      method: GET
+      path: /v1/accounts/details
+      headers_ref: ios_auth
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.uuid
+          operator: non_empty
+    extract:
+      account_uuid:
+        - data.uuid
+
+  - id: update_nickname
+    name: 修改用户昵称
+    enabled: true
+    requires_auth: true
+    request:
+      method: PUT
+      path: /common/account/v1/update
+      headers_ref: ios_auth
+      json:
+        nickname: ${nickname}
+        height: ${height}
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.nickname
+          operator: equals_str
+          value: ${nickname}
+
+  - id: update_height
+    name: 修改用户身高
+    enabled: true
+    requires_auth: true
+    request:
+      method: PUT
+      path: /common/account/v1/update
+      headers_ref: ios_auth
+      json:
+        nickname: ${nickname}
+        height: ${height}
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.user_detail.height
+          operator: equals_str
+          value: ${height}
+
+  - id: update_intro
+    name: 添加用户about me
+    enabled: true
+    requires_auth: true
+    request:
+      method: PUT
+      path: /common/account/v1/update
+      headers_ref: ios_auth
+      json:
+        intro: ${intro}
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.user_detail.intro
+          operator: equals_str
+          value: ${intro}
+
+  - id: update_hobby_tag
+    name: 修改标签
+    enabled: true
+    requires_auth: true
+    request:
+      method: PUT
+      path: /common/account/v1/update
+      headers_ref: ios_auth
+      json:
+        hobby_tag:
+          - "882740799095006110"
+          - "882742692700529730"
+          - "882742914199804078"
+          - "882745911188551478"
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.user_detail_tags
+          operator: contains_all
+          value:
+            - "882740799095006110"
+            - "882742692700529730"
+            - "882742914199804078"
+            - "882745911188551478"
+
+  - id: report_active
+    name: 上报心跳
+    enabled: true
+    requires_auth: true
+    request:
+      method: POST
+      path: /common/account/v1/active
+      headers_ref: ios_auth
+    expect:
+      status_code: 200
+      business_code: 1003
+
+  - id: get_global_config
+    name: 获取配置数据
+    enabled: true
+    requires_auth: true
+    request:
+      method: GET
+      path: /vidate/v1/configs/global
+      headers_ref: ios_auth
+    expect:
+      status_code: 200
+      business_code: 1003
+    extract:
+      report_tag_uuid:
+        - data.report_tags.0.uuid
+
+  - id: get_ab_values
+    name: AB配置
+    enabled: true
+    enabled_envs:
+      - staging
+    requires_auth: true
+    request:
+      method: GET
+      path: /vidate/v1/configs/ab_values
+      headers_ref: ios_auth
+    expect:
+      status_code: 200
+      business_code: 1003
+
+  - id: get_multilingual_config
+    name: 获取多语言配置
+    enabled: true
+    requires_auth: true
+    request:
+      method: GET
+      path: /vidate/v1/configs/multilingual
+      headers_ref: ios_auth
+    expect:
+      status_code: 200
+      business_code: 1003
+
+  - id: get_app_update_config
+    name: 获取APP更新配置
+    enabled: true
+    requires_auth: true
+    request:
+      method: GET
+      path: /vidate/v1/configs/app_update
+      headers_ref: ios_auth
+    expect:
+      status_code: 200
+      business_code: 1003
+
+  - id: get_wallet
+    name: 获取钱包信息
+    enabled: true
+    requires_auth: true
+    request:
+      method: GET
+      path: /v1/accounts/wallet
+      headers_ref: ios_auth
+    expect:
+      status_code: 200
+      business_code: 1003

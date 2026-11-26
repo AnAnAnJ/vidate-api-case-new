@@ -1,0 +1,877 @@
+document: 用户端暂缓用例（不参与默认收集）
+cases:
+- id: api_041
+  name: 商品列表
+  source_id: API-041
+  source_status: 待核对
+  identity: login
+  enabled: false
+  paused_reason: 用户要求从 API 自动化展示及执行范围移除。
+  preconditions: 商品与当前 app_name/os/version 匹配；公共服务会员商品类型不能直接套到本接口。
+  parameter_contract: 按用户确认，Query 仅传 type=currency，不传 currency。
+  verification_notes: 从返回商品的支付方式中选取对应 payment_uuid，不能用商品 uuid 替代；精确数组键以返回数据为准。
+  request:
+    method: GET
+    path: /vidate/v1/trades/goods
+    params:
+      type: currency
+    json: null
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+    assertions:
+    - path: data
+      operator: non_empty
+  extract:
+    vidate_goods:
+    - data
+- id: api_008
+  name: 更新来源渠道
+  source_id: API-008
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 使用尚未设置 channel 的账号；已有渠道时禁止覆盖。
+  parameter_contract: channel 必填 string。
+  verification_notes: data.channel；已有渠道失败 There are already channels。
+  request:
+    method: POST
+    path: /vidate/v1/accounts/channel
+    params: {}
+    json:
+      channel: automation
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：使用尚未设置 channel 的账号；已有渠道时禁止覆盖。；核验要求：data.channel；已有渠道失败
+    There are already channels。
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_010
+  name: 上报秘钥
+  source_id: API-010
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 使用测试推送 token；会更新推送凭证。
+  parameter_contract: Query type 必填 apns_token/fcm_token；JSON data 必填 string。
+  verification_notes: 成功；同 type 更新结果通过可用观测手段验证。
+  request:
+    method: POST
+    path: /vidate/v1/accounts/secret
+    params:
+      type: fcm_token
+    json:
+      data: ${push_token}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：使用测试推送 token；会更新推送凭证。；核验要求：成功；同 type 更新结果通过可用观测手段验证。
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_022
+  name: 上报假视频状态
+  source_id: API-022
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 先 can_play 获取同一主播/资源；同用户同 status 有1秒间隔锁；duration 单位为秒，Pocket写入时乘1000转为毫秒；hang_up必须先成功上报answer创建模拟通话记录。
+  parameter_contract: streamer_uuid 必填且用户存在；resource_id 整数≥1且资源存在；status=reject/answer/hang_up；仅
+    hang_up 时 duration 必填整数≥1，其余不传。
+  verification_notes: 业务成功；不同 status 分别建用例，余额/行为副作用按业务数据核验。
+  request:
+    method: POST
+    path: /vidate/v1/fake_video/report
+    params: {}
+    json:
+      streamer_uuid: ${streamer_uuid}
+      resource_id: ${resource_id}
+      status: hang_up
+      duration: 10
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：先 can_play 获取同一主播/资源；同用户同 status 有1秒间隔锁；duration 单位为秒，Pocket写入时乘1000转为毫秒；hang_up必须先成功上报answer创建模拟通话记录。；核验要求：业务成功；不同
+    status 分别建用例，余额/行为副作用按业务数据核验。
+  state_dependencies:
+  - source: api_021
+    data: data.streamer.uuid / data.video_resource.resource_id
+    constraint: 同账号同条推荐；hang_up 前独立 answer，resource_id 为整数
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_024
+  name: 提交反馈（不带图片）
+  source_id: API-024
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 从 configs/global 动态获取反馈标签；本用例不带图片。
+  parameter_contract: content 必填 string；tag_uuids 必填、各项为存在的 Tag；photo_file_ids 可选数组，unique_array:0,3；device_info
+    可选可空 string。
+  verification_notes: 成功响应不返回反馈 uuid；详情链需要通过测试夹具/只读数据查询得到 report.uuid，不能直接从该响应提取。
+  request:
+    retry_transport: false
+    method: POST
+    path: /vidate/v1/feedback
+    params: {}
+    json:
+      content: ${feedback_content}
+      tag_uuids:
+      - ${feedback_tag_uuid}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_025
+  name: 获取反馈详情
+  source_id: API-025
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 当前用户有对应的反馈记录，uuid 使用反馈记录 UUID，不是用户 UUID。
+  parameter_contract: Query uuid 必填 string。
+  verification_notes: 校验详情归属和内容；无权限/无记录返回业务失败。
+  request:
+    method: GET
+    path: /vidate/v1/feedback/feedback_detail
+    params:
+      uuid: ${feedback_uuid}
+    json: null
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：当前用户有对应的反馈记录，uuid 使用反馈记录 UUID，不是用户 UUID。；核验要求：校验详情归属和内容；无权限/无记录返回业务失败。
+  state_dependencies:
+  - source: api_024
+    data: 创建响应不返回 feedback_uuid
+    constraint: 需要按本人身份、唯一反馈内容和时间窗只读关联，不能取最新一条
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_035
+  name: 用户点击翻译消息
+  source_id: API-035
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 准备收到的真实 NIM 消息；需要 ES/NIM、异步消息解析队列、Google 翻译。非会员15条/日，同消息去重逻辑见权限 Pocket。
+  parameter_contract: 四字段均必填；message_send_at integer，其他 string。请求虽要求 message_send_at，Controller
+    实际从 ES/NIM 重新读取消息时间。
+  verification_notes: 接口返回配额数据，不直接返回翻译文本；轮询消息扩展或观测异步结果。额度超限6001。
+  request:
+    method: POST
+    path: /vidate/v1/common/translate_message
+    params: {}
+    json:
+      message_server_id: ${message_server_id}
+      message_send_at: ${message_send_at}
+      content: Hello
+      from_uuid: ${sender_uuid}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：准备收到的真实 NIM 消息；需要 ES/NIM、异步消息解析队列、Google 翻译。非会员15条/日，同消息去重逻辑见权限
+    Pocket。；核验要求：接口返回配额数据，不直接返回翻译文本；轮询消息扩展或观测异步结果。额度超限6001。
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_038
+  name: 邀请卡点击
+  source_id: API-038
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 先由主播或测试夹具发邀请卡，取得目标及消息 ID；join 还可能依赖在线/通话条件。
+  parameter_contract: to_uuid 必填 uuid2；action 必填 later/join；message_server_id 可选/可空
+    string。
+  verification_notes: 未传message_server_id会直接成功且不更新消息；有ID才进入消息状态同步。later与join分别验证消息变化，勿当通话initiate。
+  request:
+    method: POST
+    path: /vidate/v1/conversation/invite_card/click
+    params: {}
+    json:
+      to_uuid: ${streamer_uuid}
+      action: later
+      message_server_id: ${message_server_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：先由主播或测试夹具发邀请卡，取得目标及消息 ID；join 还可能依赖在线/通话条件。；核验要求：未传message_server_id会直接成功且不更新消息；有ID才进入消息状态同步。later与join分别验证消息变化，勿当通话initiate。
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_040
+  name: 上传评分
+  source_id: API-040
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 先以 promote_rate 上传评分图片；账号未领取评分奖励。
+  parameter_contract: file_id 必填，上传记录存在。
+  verification_notes: 成功并领取奖励；重复失败 You have already uploaded。钱包回读验证。
+  request:
+    method: POST
+    path: /vidate/v1/promotes/upload_rate
+    params: {}
+    json:
+      file_id: ${file_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：先以 promote_rate 上传评分图片；账号未领取评分奖励。；核验要求：成功并领取奖励；重复失败
+    You have already uploaded。钱包回读验证。
+  state_dependencies:
+  - source: api_026
+    data: data.file_id
+    constraint: 预签名用途 promote_rate，真实 PUT 完成后才可使用
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_043
+  name: 上报本地化价格
+  source_id: API-043
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 从商品接口取 product_id；同账号1秒锁；Android直接成功不写价格。
+  parameter_contract: prices 必填数组≥1；每项 product_id/string、currency/3字符、amount/numeric≥0.01；symbol
+    可选字符串≤10。
+  verification_notes: 重复提交也可能成功但未处理，不能只断言1003；回读对应价格验证。
+  request:
+    method: POST
+    path: /vidate/v1/trades/report_prices
+    params: {}
+    json:
+      prices:
+      - product_id: ${vidate_product_id}
+        currency: USD
+        amount: 2.99
+        symbol: $
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：从商品接口取 product_id；同账号1秒锁；Android直接成功不写价格。；核验要求：重复提交也可能成功但未处理，不能只断言1003；回读对应价格验证。
+  depends_on:
+  - api_041
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_044
+  name: 获得WebApp支付参数
+  source_id: API-044
+  source_status: 待核对
+  identity: login
+  enabled: false
+  preconditions: 先查询商品/支付方式；需要测试支付商户配置、第三方通道；调用会创建订单。
+  parameter_contract: JSON payment_uuid 必填且 GoodsPayment.uuid 存在；return_url/cancel_url
+    可选 string；currency 可选3字符。
+  verification_notes: 提取 data.platform、data.pay_args.order_no；按平台可能有 clientToken 或
+    redirect_url；不会仅因拿到支付参数就变成已支付。
+  request:
+    retry_transport: false
+    method: POST
+    path: /vidate/v1/trades/webapp/pay_args
+    params: {}
+    json:
+      payment_uuid: ${vidate_payment_uuid}
+      currency: USD
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：先查询商品/支付方式；需要测试支付商户配置、第三方通道；调用会创建订单。；核验要求：提取 data.platform、data.pay_args.order_no；按平台可能有
+    clientToken 或 redirect_url；不会仅因拿到支付参数就变成已支付。
+  extract:
+    vidate_order_no:
+    - data.pay_args.order_no
+    vidate_payment_platform:
+    - data.platform
+  depends_on:
+  - api_041
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_045
+  name: WebApp检查订单
+  source_id: API-045
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 同一服务 pay_args 取得的 order_no；支付完成依赖支付平台和回调。
+  parameter_contract: Query order_no 必填且 Order.uuid 存在。
+  verification_notes: data.status 是状态名称；成功HTTP/1003不等于订单已支付，按 Order.STATUS_MAPPING
+    判断：pending/success/failed/cancelled，未知状态为unknown。
+  request:
+    method: GET
+    path: /vidate/v1/trades/webapp/check_order
+    params:
+      order_no: ${vidate_order_no}
+    json: null
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：同一服务 pay_args 取得的 order_no；支付完成依赖支付平台和回调。；核验要求：data.status
+    是状态名称；成功HTTP/1003不等于订单已支付，按 Order.STATUS_MAPPING 判断：pending/success/failed/cancelled，未知状态为unknown。
+  depends_on:
+  - api_044
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_046
+  name: 用户解锁PPV
+  source_id: API-046
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 主播已发送对应 PPV 消息；消息与资源/接收者一致；付费资源需足够 vidate_balance。
+  parameter_contract: type=chat_item/free_chat_item；uuid 必填 string；消息服务端/客户端 ID 均必填
+    string。
+  verification_notes: 返回业务解锁数据；余额不足1011；断言资源可访问与钱包扣费，重复解锁行为按 Pocket 实际合同。
+  request:
+    method: POST
+    path: /vidate/v1/ppv/unlock
+    params: {}
+    json:
+      type: chat_item
+      uuid: ${ppv_uuid}
+      message_server_id: ${message_server_id}
+      message_client_id: ${message_client_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：主播已发送对应 PPV 消息；消息与资源/接收者一致；付费资源需足够 vidate_balance。；核验要求：返回业务解锁数据；余额不足1011；断言资源可访问与钱包扣费，重复解锁行为按
+    Pocket 实际合同。
+  state_dependencies:
+  - source: 主播 ppv/send + NIM
+    data: data.user_service.uuid + 消息 server/client ID
+    constraint: 按收到消息扩展映射 PPV 发送记录，不能取素材 UUID
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_047
+  name: 用户查看PPV后焚毁
+  source_id: API-047
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 先准备可查看资源（付费类型先解锁）；from_uuid 为消息发送者。
+  parameter_contract: type=chat_item/free_chat_item/strategy_chat_item；前两类 uuid 必填，策略类可不传；from_uuid、message_server_id
+    必填 string。
+  verification_notes: 验证焚毁状态与可访问性；使用独立消息，不能与其他用例共享同一焚毁资源。
+  request:
+    method: POST
+    path: /vidate/v1/ppv/burn
+    params: {}
+    json:
+      type: chat_item
+      uuid: ${ppv_uuid}
+      from_uuid: ${sender_uuid}
+      message_server_id: ${message_server_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：先准备可查看资源（付费类型先解锁）；from_uuid 为消息发送者。；核验要求：验证焚毁状态与可访问性；使用独立消息，不能与其他用例共享同一焚毁资源。
+  state_dependencies:
+  - source: 独立 PPV 消息 + api_046
+    data: 发送者 UUID / PPV UUID / message_server_id
+    constraint: 付费消息先解锁；焚毁独立资源
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_049
+  name: 客户端上报AppsFlyer事件
+  source_id: API-049
+  source_status: 未见维护
+  identity: public
+  enabled: false
+  preconditions: 无需 api_auth；带有效 token 可关联账号；依赖 EventHub。event_value 在 PHP array 语义下传
+    JSON 对象也会被解析为数组。
+  parameter_contract: JSON appsflyer_id/event_name 必填 string；event_name 来自 AppsFlyerEvent
+    enum；event_value 可选可空数组。
+  verification_notes: 成功表示发布入口完成，不等于下游归因成功。
+  request:
+    method: POST
+    path: /vidate/v1/appsflyer_event
+    params: {}
+    json:
+      appsflyer_id: ${appsflyer_id}
+      event_name: ${af_event_name}
+      event_value: {}
+    headers_ref: ios_login
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：无需 api_auth；带有效 token 可关联账号；依赖 EventHub。event_value
+    在 PHP array 语义下传 JSON 对象也会被解析为数组。；核验要求：成功表示发布入口完成，不等于下游归因成功。
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_050
+  name: 发送邮件CODE
+  source_id: API-050
+  source_status: 未见维护
+  identity: public
+  enabled: false
+  preconditions: 测试邮箱与邮件通道可用；每次生成4位验证码，保存有效期300秒，会实际发送邮件。
+  parameter_contract: Controller 无 FormRequest；实际读取 JSON email，type 通过 Request 获取，可置
+    Query。
+  verification_notes: 成功不返回验证码；从测试收件箱/测试夹具读取；不假设 _code 存在。
+  request:
+    method: POST
+    path: /vidate/v1/notify/email
+    params:
+      type: login
+    json:
+      email: ${test_email}
+    headers_ref: ios_login
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：测试邮箱与邮件通道可用；每次生成4位验证码，保存有效期300秒，会实际发送邮件。；核验要求：成功不返回验证码；从测试收件箱/测试夹具读取；不假设
+    _code 存在。
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_052
+  name: 发送短信验证码
+  source_id: API-052
+  source_status: 未见维护
+  identity: public
+  enabled: false
+  preconditions: 准备支持的测试手机号，短信服务、频控、相关签名/风控条件满足。
+  parameter_contract: Query type 必填 login/email（Controller直接读取 Query）；JSON mobile
+    必填 custom_mobile、area 必填 numeric。
+  verification_notes: 非生产分支可能返回 data._code；有效期300秒；成功不等于后续登录已完成。
+  request:
+    method: POST
+    path: /vidate/v1/notify/sms
+    params:
+      type: login
+    json:
+      mobile: ${test_mobile}
+      area: ${dialling_code}
+    headers_ref: ios_login
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：准备支持的测试手机号，短信服务、频控、相关签名/风控条件满足。；核验要求：非生产分支可能返回 data._code；有效期300秒；成功不等于后续登录已完成。
+  state_dependencies:
+  - source: api_051
+    data: data.areas
+    constraint: 按指定测试手机号所属区号选择，不能盲取默认国家
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_059
+  name: 发起方取消呼叫
+  source_id: API-059
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 发起方 A token；状态 initiating/received/accepted 可取消；不能拿已开始通话的call_id取消。
+  parameter_contract: JSON call_id 必填 string，必须是存在的 MongoVideoCall._id，不是 match_uuid。
+  verification_notes: 成功；从历史或测试只读观测核验状态。
+  request:
+    method: POST
+    path: /vidate/v1/video_call/initiate_cancel
+    params: {}
+    json:
+      call_id: ${call_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：发起方 A token；状态 initiating/received/accepted 可取消；不能拿已开始通话的call_id取消。；核验要求：成功；从历史或测试只读观测核验状态。
+  state_dependencies:
+  - source: api_058
+    data: data.call_id
+    constraint: 取消分支独立呼叫，使用发起者 A
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_060
+  name: 上报收到呼叫
+  source_id: API-060
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 被叫主播 B token；状态必须 initiating。
+  parameter_contract: JSON call_id 必填 string，必须是存在的 MongoVideoCall._id，不是 match_uuid。
+  verification_notes: 成功；从历史或测试只读观测核验状态。
+  request:
+    method: POST
+    path: /vidate/v1/video_call/initiate_received
+    params: {}
+    json:
+      call_id: ${call_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：被叫主播 B token；状态必须 initiating。；核验要求：成功；从历史或测试只读观测核验状态。
+  state_dependencies:
+  - source: api_058 + 信令接收端
+    data: data.call_id
+    constraint: 被叫 B 身份，initiating 状态
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_061
+  name: 接受呼叫
+  source_id: API-061
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 被叫主播 B token；状态 initiating/received；需要 Agora/NIM聊天室服务。
+  parameter_contract: JSON call_id 必填 string，必须是存在的 MongoVideoCall._id，不是 match_uuid。
+  verification_notes: 提取 data.agora_uid/agora_token/agora_channel_id/chat_room_id；accepted
+    不等于 calling，双方实际加入频道并有RTC回调后才开始计费。
+  request:
+    method: POST
+    path: /vidate/v1/video_call/initiate_accept
+    params: {}
+    json:
+      call_id: ${call_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：被叫主播 B token；状态 initiating/received；需要 Agora/NIM聊天室服务。；核验要求：提取
+    data.agora_uid/agora_token/agora_channel_id/chat_room_id；accepted 不等于 calling，双方实际加入频道并有RTC回调后才开始计费。
+  state_dependencies:
+  - source: api_058/060
+    data: data.call_id
+    constraint: 接受分支独立呼叫，被叫 B 身份；accepted 不等于 calling
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_062
+  name: 拒绝接受呼叫
+  source_id: API-062
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 被叫主播 B token；状态 initiating/received/cancelled。
+  parameter_contract: JSON call_id 必填 string，必须是存在的 MongoVideoCall._id，不是 match_uuid。
+  verification_notes: 成功；从历史或测试只读观测核验状态。
+  request:
+    method: POST
+    path: /vidate/v1/video_call/initiate_reject
+    params: {}
+    json:
+      call_id: ${call_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：被叫主播 B token；状态 initiating/received/cancelled。；核验要求：成功；从历史或测试只读观测核验状态。
+  state_dependencies:
+  - source: api_058
+    data: data.call_id
+    constraint: 拒绝分支独立呼叫，被叫 B 身份；不与接受共享
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_063
+  name: 上报nonce
+  source_id: API-063
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 参与者账号，状态calling；nonce来自服务端实时信令，不可自己随机生成；超过约20秒不响应可能被断线检测。
+  parameter_contract: call_id 必填且存在；nonce 必填 string；net_quality 必填integer，0–6。
+  verification_notes: Controller即使Pocket失败也返回成功1003，并把原因放message；必须校验信令/写入结果，HTTP成功不能证明nonce有效。
+  request:
+    method: POST
+    path: /vidate/v1/video_call/nonce_trace
+    params: {}
+    json:
+      call_id: ${call_id}
+      nonce: ${nonce}
+      net_quality: 3
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：参与者账号，状态calling；nonce来自服务端实时信令，不可自己随机生成；超过约20秒不响应可能被断线检测。；核验要求：Controller即使Pocket失败也返回成功1003，并把原因放message；必须校验信令/写入结果，HTTP成功不能证明nonce有效。
+  state_dependencies:
+  - source: api_061 + RTC/NIM
+    data: data.call_id + 服务端实时 nonce
+    constraint: 实际 calling；nonce 不能随机生成
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_064
+  name: 主动挂断
+  source_id: API-064
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: A或B参与者 token；calling 正常挂断；accepted 尚未入频道时会转取消。
+  parameter_contract: JSON call_id 必填 string，必须是存在的 MongoVideoCall._id，不是 match_uuid。
+  verification_notes: 成功；从历史或测试只读观测核验状态。
+  request:
+    method: POST
+    path: /vidate/v1/video_call/hang_up
+    params: {}
+    json:
+      call_id: ${call_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：A或B参与者 token；calling 正常挂断；accepted 尚未入频道时会转取消。；核验要求：成功；从历史或测试只读观测核验状态。
+  state_dependencies:
+  - source: api_061 + RTC回调
+    data: data.call_id
+    constraint: 实际 calling 后挂断，参与者身份
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_065
+  name: 挂断后上报确认
+  source_id: API-065
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: A或B参与者 token；状态必须 hang_up；同一参与者只确认一次。
+  parameter_contract: JSON call_id 必填 string，必须是存在的 MongoVideoCall._id，不是 match_uuid。
+  verification_notes: 成功；从历史或测试只读观测核验状态。
+  request:
+    method: POST
+    path: /vidate/v1/video_call/hang_up_ensure
+    params: {}
+    json:
+      call_id: ${call_id}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：A或B参与者 token；状态必须 hang_up；同一参与者只确认一次。；核验要求：成功；从历史或测试只读观测核验状态。
+  state_dependencies:
+  - source: api_064
+    data: 本条已结束通话 call_id
+    constraint: hang_up 后双方独立确认
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_068
+  name: 根据通话ID列表批量加载通话历史详情
+  source_id: API-068
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  depends_on:
+  - api_067
+  preconditions: 使用本人已有非 match 历史；无历史时动态跳过。跨用户权限另行覆盖。
+  parameter_contract: call_ids 必填array，最少1项；各项required|string。
+  verification_notes: data为列表，按请求顺序返回，排除match来源；当前Repository仅按call_ids/source过滤，未在此链显式限制owner，跨用户用例结果需实测登记，不预设权限一定通过。
+  request:
+    method: POST
+    path: /vidate/v1/video_call/batch_video_call
+    params: {}
+    json:
+      call_ids: ${history_call_ids}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_070
+  name: 查询订单信息
+  source_id: API-070
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 前置订单在登录上下文创建；当前辅助请求仍不带 token。Web辅助路由不经过api_auth；同一服务存在Onerway订单、pay_data.redirectUrl存在。
+  parameter_contract: Query order_no 必填string。
+  verification_notes: data.action=redirect_url，data.data.url 为下一跳；接口本身返回JSON不是直接HTTP302。
+  request:
+    method: GET
+    path: /vidate/web/v1/trade/billing
+    params:
+      order_no: ${vidate_order_no}
+    json: null
+    headers_ref: ios_login
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：Web辅助路由不经过api_auth；同一服务存在Onerway订单、pay_data.redirectUrl存在。；核验要求：data.action=redirect_url，data.data.url
+    为下一跳；接口本身返回JSON不是直接HTTP302。
+  depends_on:
+  - api_044
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_071
+  name: 返回app数据
+  source_id: API-071
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 前置订单在登录上下文创建；当前辅助请求仍不带 token。订单、用户应用包和success_page_url配置存在；仅实现支持的平台/应用类型。
+  parameter_contract: Query order_no 必填string。
+  verification_notes: data.action/data.data.url；React Web返回成功页面，Flutter Web可能scheme；不要误认为响应会自动打开App。
+  request:
+    method: GET
+    path: /vidate/web/v1/trade/return_app
+    params:
+      order_no: ${vidate_order_no}
+    json: null
+    headers_ref: ios_login
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：订单、用户应用包和success_page_url配置存在；仅实现支持的平台/应用类型。；核验要求：data.action/data.data.url；React
+    Web返回成功页面，Flutter Web可能scheme；不要误认为响应会自动打开App。
+  depends_on:
+  - api_044
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_083
+  name: 上报Web用户假视频播放状态
+  source_id: API-083
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 仅匹配假主播记录；不可对真人记录上报；保持原登录/游客身份。
+  parameter_contract: match_uuid 必填uuid2；status 必填0未播放/1成功/2失败；登录态还验证匹配记录存在。
+  verification_notes: 播放不扣金币；登录态保存播放状态，游客只有1保存is_played=true；重复上报可覆盖。
+  request:
+    method: POST
+    path: /vidate/web/v1/video_call/match/fake_video_play_status
+    params: {}
+    json:
+      match_uuid: ${match_uuid}
+      status: 1
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：仅匹配假主播记录；不可对真人记录上报；保持原登录/游客身份。；核验要求：播放不扣金币；登录态保存播放状态，游客只有1保存is_played=true；重复上报可覆盖。
+  state_dependencies:
+  - source: 独立 api_080/081
+    data: data.match_uuid / data.streamer_info
+    constraint: 必须验证假主播素材类型
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_084
+  name: Web用户匹配假视频发送礼物
+  source_id: API-084
+  source_status: 未见维护
+  identity: login
+  enabled: false
+  preconditions: 仅登录态；本人匹配假主播记录、有效礼物、足够余额；业务按当前匹配素材数据源解析目标。
+  parameter_contract: match_uuid/gift_uuid 必填uuid2。
+  verification_notes: 成功并扣礼物费用；游客没有该接口，不能拼接guest前缀调用。
+  request:
+    retry_transport: false
+    method: POST
+    path: /vidate/web/v1/video_call/match/send_gift
+    params: {}
+    json:
+      match_uuid: ${match_uuid}
+      gift_uuid: ${gift_uuid}
+    headers_ref: ios_auth
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 已补礼物及余额动态关联；剩余 缺少专用夹具或状态验证链：仅登录态；本人匹配假主播记录、有效礼物、足够余额；业务按当前匹配素材数据源解析目标。；核验要求：成功并扣礼物费用；游客没有该接口，不能拼接guest前缀调用。
+  data_sources:
+    gift_uuid:
+      endpoint: /vidate/v1/configs/global
+      path: data.gifts[].uuid
+      selection: 按同项 cost 选择当前钱包可支付的最低价礼物
+    gift_balance_before:
+      endpoint: /vidate/v1/accounts/wallet
+      path: data.balance
+      freshness: 送礼前即时回读，不复用套件缓存余额
+  state_dependencies:
+  - source: 独立 api_080/081
+    data: data.match_uuid / data.streamer_info
+    constraint: 本人假主播匹配，钱包和交易最终核验
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。
+- id: api_095
+  name: 上报Web游客假视频播放状态
+  source_id: API-095
+  source_status: 未见维护
+  identity: guest
+  enabled: false
+  preconditions: 仅匹配假主播记录；不可对真人记录上报；保持原登录/游客身份。
+  parameter_contract: match_uuid 必填uuid2；status 必填0未播放/1成功/2失败；登录态还验证匹配记录存在。
+  verification_notes: 播放不扣金币；登录态保存播放状态，游客只有1保存is_played=true；重复上报可覆盖。
+  request:
+    method: POST
+    path: /vidate/web/v1/guest/video_call/match/fake_video_play_status
+    params: {}
+    json:
+      match_uuid: ${match_uuid}
+      status: 1
+    headers_ref: ios_login
+    headers:
+      Accept: application/json
+      Content-Type: application/json
+  expect:
+    status_code: 200
+    business_code: 1003
+  blocked_reason: 缺少专用夹具或状态验证链：仅匹配假主播记录；不可对真人记录上报；保持原登录/游客身份。；核验要求：播放不扣金币；登录态保存播放状态，游客只有1保存is_played=true；重复上报可覆盖。
+  state_dependencies:
+  - source: 独立 api_092/093
+    data: data.match_uuid / data.streamer_info
+    constraint: 同一游客设备，假主播素材及结果观测
+  paused_reason: 用户要求暂时注释：缺少数据支撑或完整执行前置；恢复前需核对本例依赖。

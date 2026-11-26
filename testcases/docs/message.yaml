@@ -1,0 +1,33 @@
+document: 消息
+
+cases:
+  - id: send_text_message
+    name: 发送文本消息
+    enabled: true
+    requires_auth: true
+    request:
+      method: POST
+      path: /im/v2/conversations/${conversation_id}/messages
+      headers:
+        AppKey: ${netease_app_key}
+        Nonce: ${netease_nonce}
+        CurTime: ${netease_cur_time}
+        CheckSum: ${netease_checksum}
+        Content-Type: application/json; charset=utf-8
+      json:
+        message:
+          message_type: 0
+          text: ${message_text}
+        extension: '{"msg_tips_type":"1","strategy_id":"1","apn":"vidate","scene":"strategy_auto_reply"}'
+        message_config:
+          unread_enabled: true
+        route_config:
+          route_enabled: true
+          route_environment: vidate_local_lsa
+        push_config:
+          push_enabled: true
+          push_nick_enabled: true
+    expect:
+      status_code: 200
+      business_code: 200
+      business_msg: success

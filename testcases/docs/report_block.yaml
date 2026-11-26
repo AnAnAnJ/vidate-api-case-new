@@ -1,0 +1,94 @@
+document: 举报拉黑
+
+cases:
+  - id: block_user
+    name: 拉黑
+    enabled: true
+    requires_auth: true
+    depends_on:
+      - get_home_feed
+    request:
+      method: POST
+      path: /vidate/v1/users/block
+      headers_ref: ios_auth
+      json:
+        uuid: ${target_user_uuid}
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data
+          operator: equals
+          value: {}
+        - path: message
+          operator: equals
+          value: ""
+
+  - id: get_blacklists
+    name: 黑名单列表
+    enabled: true
+    requires_auth: true
+    depends_on:
+      - block_user
+    request:
+      method: GET
+      path: /vidate/v1/users/blacklists
+      headers_ref: ios_auth
+      params:
+        limit: 20
+        page: 1
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.users
+          operator: non_empty
+
+  - id: unblock_user
+    name: 取消拉黑
+    enabled: true
+    requires_auth: true
+    depends_on:
+      - block_user
+    request:
+      method: POST
+      path: /vidate/v1/users/unblock
+      headers_ref: ios_auth
+      json:
+        uuid: ${target_user_uuid}
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data
+          operator: equals
+          value: {}
+        - path: message
+          operator: equals
+          value: ""
+
+  - id: report_user
+    name: 举报
+    enabled: true
+    requires_auth: true
+    depends_on:
+      - get_home_feed
+      - get_global_config
+    request:
+      method: POST
+      path: /vidate/v1/users/report
+      headers_ref: ios_auth
+      json:
+        uuid: ${target_user_uuid}
+        tag_uuids:
+          - ${report_tag_uuid}
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data
+          operator: equals
+          value: {}
+        - path: message
+          operator: equals
+          value: ""

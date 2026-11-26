@@ -1,0 +1,56 @@
+ios_login:
+  Z-User-Agent: ${z_user_agent}
+  Z-App-Info: ${z_app_info}
+  Z-Web-Frame-Ver: ${z_web_frame_ver}
+  Z-Service-Name: ${z_service_name}
+  Z-Client-Id: ${client_uuid}
+  Z-Lon: "0"
+  Z-Lat: "0"
+  Z-Timezone: GMT-05:00
+  Z-Language: zh-ly
+  User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148
+
+ios_auth:
+  Z-User-Agent: ${z_user_agent}
+  Z-App-Info: ${z_app_info}
+  Z-Web-Frame-Ver: ${z_web_frame_ver}
+  Z-Service-Name: ${z_service_name}
+  Z-Client-Id: ${client_uuid}
+  Z-Lon: "0"
+  Z-Lat: "0"
+  Z-Timezone: GMT-05:00
+  Z-Language: zh-ly
+  Z-Auth-Token: ${auth_token}
+  User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148
+
+# Web 浏览器请求头；token、服务与 App 信息继续使用当前环境上下文。
+web_login: &web_login
+  Origin: https://test.vidcam-io.pages.dev
+  Referer: https://test.vidcam-io.pages.dev/
+  Accept: application/json, text/plain, */*
+  Accept-Language: zh-CN,zh;q=0.9,es-ES;q=0.8,es;q=0.7
+  Cache-Control: no-cache
+  Content-Type: application/json
+  Pragma: no-cache
+  Priority: u=1, i
+  Sec-Ch-Ua: '"Not-A.Brand";v="99", "Google Chrome";v="157", "Chromium";v="157"'
+  Sec-Ch-Ua-Mobile: '?0'
+  Sec-Ch-Ua-Platform: '"macOS"'
+  Sec-Fetch-Dest: empty
+  Sec-Fetch-Mode: cors
+  Sec-Fetch-Site: cross-site
+  User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36
+  Z-Channel: ''
+  Z-Client-Id: ${web_client_uuid}
+  Z-Language: zh-CN
+  Z-Lat: '0'
+  Z-Lon: '0'
+  Z-Timezone: Asia/Shanghai
+  Z-User-Agent: vidcamiowebapp/1.0.0 Android/12 (Android)
+  Z-Web-Frame-Ver: v1.0.0
+  Z-Service-Name: ${z_service_name}
+  Z-App-Info: ${z_app_info}
+
+web_auth:
+  <<: *web_login
+  Z-Auth-Token: ${auth_token}

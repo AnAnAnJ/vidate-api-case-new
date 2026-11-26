@@ -1,0 +1,81 @@
+document: 获取商品配置
+
+cases:
+  - id: get_member_subscribe_goods
+    name: 获取订阅配置数据
+    enabled: true
+    requires_auth: true
+    request:
+      method: GET
+      path: /common/trade/v1/goods
+      headers_ref: ios_auth
+      params:
+        type: member_subscribe
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.data
+          operator: non_empty
+
+  - id: get_currency_goods
+    name: 获取商品配置
+    enabled: true
+    requires_auth: true
+    request:
+      method: GET
+      path: /common/trade/v1/goods
+      headers_ref: ios_auth
+      params:
+        type: currency
+    expect:
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data.data
+          operator: non_empty
+    extract:
+      currency_goods:
+        - data.data
+
+  - id: submit_apple_pay
+    name: 提交三方支付 - Apple Pay
+    enabled: true
+    requires_auth: true
+    payment_name: Apple Pay
+    depends_on:
+      - get_currency_goods
+    request: &webapp_pay_request
+      method: POST
+      path: /common/trade/v1/webapp/pay_args
+      headers_ref: ios_auth
+      headers:
+        Content-Type: application/json
+        Z-Web-Frame-Ver: v1.0.6
+        Z-Language: zh-CN
+        CF-IPCountry: US
+        Origin: https://webapp.securixpay.com
+        Referer: https://webapp.securixpay.com/
+      json:
+        extra_data:
+          return_mode: redirect
+          append_safearea: false
+        return_url: https://webapp.securixpay.com/vidate/v1.0.5/main/payment.html
+        cancel_url: https://webapp.securixpay.com/vidate/v1.0.5/main/payment.html
+        payment_uuid: ${payment_uuid}
+    expect: &webapp_pay_expect
+      status_code: 200
+      business_code: 1003
+      assertions:
+        - path: data
+          operator: non_empty
+
+  - id: submit_credit_card
+    name: 提交三方支付 - Credit Card
+    enabled: true
+    requires_auth: true
+    payment_name: Credit Card
+    depends_on:
+      - get_currency_goods
+    request: *webapp_pay_request
+    expect: *webapp_pay_expect

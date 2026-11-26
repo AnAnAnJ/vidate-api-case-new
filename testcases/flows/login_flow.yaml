@@ -1,0 +1,96 @@
+flows:
+  - id: auth_register_login_positive
+    name: 注册登录正向流程
+    enabled: true
+    steps:
+      - id: login_device_quick
+        name: 一键登录
+        request:
+          service: auth_app_api
+          method: POST
+          path: /common/auth/v1/login
+          headers_ref: ios_login
+          params:
+            type: device_quick
+          json: {}
+        expect:
+          status_code: 200
+          business_code: 1003
+          message_contains: Login successfully
+        extract:
+          auth_token:
+            - headers.Z-Auth-Token
+            - data.token
+            - data.auth_token
+            - data.access_token
+            - data.authentication_token
+            - data.account.token
+            - data.account.auth_token
+            - token
+            - auth_token
+
+      - id: complete_gender
+        name: 选择性别
+        request:
+          service: auth_register_api
+          method: POST
+          path: /common/auth/v1/complete
+          headers_ref: ios_auth
+          params:
+            type: gender
+          json:
+            gender: "2"
+        expect:
+          status_code: 200
+          business_code: 1003
+
+      - id: complete_birthday
+        name: 选择年龄
+        request:
+          service: auth_register_api
+          method: POST
+          path: /common/auth/v1/complete
+          headers_ref: ios_auth
+          params:
+            type: birthday
+          json:
+            birthday: "2003-03-03"
+        expect:
+          status_code: 200
+          business_code: 1003
+
+      - id: complete_nickname
+        name: 输入昵称
+        request:
+          service: auth_register_api
+          method: POST
+          path: /common/auth/v1/complete
+          headers_ref: ios_auth
+          params:
+            type: nickname
+          json:
+            nickname: ${nickname}
+        expect:
+          status_code: 200
+          business_code: 1003
+
+      - id: complete_hobby_tag
+        name: 选择标签
+        request:
+          service: auth_register_api
+          method: POST
+          path: /common/auth/v1/complete
+          headers_ref: ios_auth
+          params:
+            type: hobby_tag
+          json:
+            hobby_tag:
+              - "882748454273803834"
+              - "882712456797167250"
+              - "882746735117946638"
+              - "882746989578268821"
+              - "882747257401110157"
+              - "882747726418320652"
+        expect:
+          status_code: 200
+          business_code: 1003
